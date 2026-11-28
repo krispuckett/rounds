@@ -9,7 +9,9 @@ export function which(name, { platform = process.platform, env = process.env } =
   for (const dir of (env.PATH || env.Path || "").split(win ? ";" : path.delimiter)) {
     if (!dir) continue;
     for (const n of names) {
-      const f = p.join(dir.replace(/^"|"$/g, ""), n);
+      // Resolve now: a relative PATH entry (node_modules/.bin) would otherwise be looked up
+      // again under whatever cwd the caller spawns with, and miss.
+      const f = p.resolve(dir.replace(/^"|"$/g, ""), n);
       try { fs.accessSync(f, fs.constants.X_OK); if (fs.statSync(f).isFile()) return f; } catch {}
     }
   }
