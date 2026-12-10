@@ -1,10 +1,14 @@
 // Rounds as a Claude artifact, installed as an app on this Mac. Its window may not make network
 // calls, so the app starts server/bridge.mjs with Node and sends every /api/ request through it to
-// the Rounds server already running here: fetches, pictures and published pages alike. The rest of
-// the canvas doesn't know the difference. Served from localhost, none of this runs.
+// the Rounds server on this Mac (the bridge starts one when none is running): fetches, pictures and
+// published pages alike. The rest of the canvas doesn't know the difference. Served from
+// localhost, none of this runs.
+//
+// Only a copy in the person's own Claude account may read their files, so someone opening another
+// person's copy gets the way to make their own instead.
 import BRIDGE from "../server/bridge.mjs?raw";
 
-type Reply = { id: number; status?: number; type?: string; text?: string; b64?: string; error?: string };
+type Reply = { id: number; status?: number; type?: string; text?: string; b64?: string; error?: string; event?: string };
 type Proc = {
   stdout: { on(e: "data", f: (s: string) => void): void };
   stdin: { write(s: string): Promise<unknown> };
@@ -47,6 +51,8 @@ function start() {
       buf = buf.slice(i + 1);
       let r: Reply;
       try { r = JSON.parse(line); } catch { continue; }
+      if (r.event === "starting") { say("Starting Rounds…"); showing = "starting"; continue; }
+      heard(r);
       replies.get(r.id)?.(r);
       replies.delete(r.id);
     }
@@ -187,17 +193,36 @@ function patchLinks() {
 
 // ---- the window: install, access, icon --------------------------------------------------------
 let sheet: HTMLDivElement | null = null;
-function say(line: string, button?: string, onPress?: () => void) {
+let showing = "";
+const SETUP = "npx github:krispuckett/rounds init";
+const line = (text: string, muted = false) => {
+  const p = document.createElement("p");
+  p.style.cssText = `margin:0;max-width:34em;${muted ? "color:var(--muted,#8a857a)" : ""}`;
+  p.textContent = text;
+  return p;
+};
+// a command to run, on a fill, with its own Copy
+function command(text: string) {
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:12px;background:var(--faint,rgba(23,21,15,.06));font:500 13px/1 var(--font-mono,ui-monospace,monospace)";
+  const code = document.createElement("code");
+  code.style.cssText = "font:inherit;white-space:nowrap;user-select:all";
+  code.textContent = text;
+  const copy = document.createElement("button");
+  copy.textContent = "Copy";
+  copy.style.cssText = "min-width:44px;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:560 12.5px/1 Geist,system-ui,sans-serif;cursor:pointer";
+  copy.onclick = () => navigator.clipboard.writeText(text).then(() => { copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1600); }, () => {});
+  row.append(code, copy);
+  return row;
+}
+function say(text: string, button?: string, onPress?: () => void, more: Node[] = []) {
   if (!sheet) {
     sheet = document.createElement("div");
     sheet.style.cssText = "position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:18px;background:var(--wall,#f6f4ef);color:var(--ink,#17150f);font:500 15px/1.4 Geist,system-ui,sans-serif;text-align:center;padding:24px";
     document.body.appendChild(sheet);
   }
-  sheet.replaceChildren();
-  const p = document.createElement("p");
-  p.style.margin = "0";
-  p.textContent = line;
-  sheet.appendChild(p);
+  showing = "";
+  sheet.replaceChildren(line(text), ...more);
   if (button && onPress) {
     const b = document.createElement("button");
     b.textContent = button;
@@ -206,7 +231,45 @@ function say(line: string, button?: string, onPress?: () => void) {
     sheet.appendChild(b);
   }
 }
-const quiet = () => { sheet?.remove(); sheet = null; };
+const quiet = () => { sheet?.remove(); sheet = null; showing = ""; };
+const again = () => location.reload();
+
+// What the bridge's answers say about Rounds itself: it started, it was never set up, it won't run.
+function heard(r: Reply) {
+  if (r.error === "unset" && showing !== "unset") {
+    say("Rounds isn't set up on this Mac yet. Run this in Terminal, then try again.", "Try again", again, [command(SETUP)]);
+    showing = "unset";
+  } else if (r.error === "down" && showing !== "down") {
+    say("Rounds didn't start.", "Try again", again);
+    showing = "down";
+  } else if (!r.error && showing === "starting") quiet();
+}
+
+// For someone holding another person's copy: how to make their own.
+function storefront() {
+  const mark = document.createElement("img");
+  mark.src = "./favicon.svg";
+  mark.alt = "";
+  mark.width = mark.height = 40;
+  say("Rounds lays out everything your Claude sessions make on one canvas. To get your own, run this in Terminal:", undefined, undefined, [
+    command(SETUP),
+    line("Then ask Claude Code to install Rounds as an app."),
+  ]);
+  sheet!.prepend(mark);
+  showing = "storefront";
+}
+
+// Whether the person looking owns this copy: true, false, or null when Claude doesn't say in time.
+async function mine(): Promise<boolean | null> {
+  if (!W.claude?.use) return null;
+  const u = (await Promise.race([
+    W.claude!.use("user").catch(() => null),
+    new Promise((r) => setTimeout(() => r(undefined), 4000)),
+  ])) as { isOwner?(): Promise<boolean> } | null | undefined;
+  if (u === undefined) return null;
+  if (!u?.isOwner) return false;
+  return u.isOwner().catch(() => null);
+}
 
 async function findNode(d: Desktop) {
   const home = await d.os!.homedir();
@@ -238,12 +301,14 @@ async function access(d: Desktop) {
     access(d);
   });
   if (s === "denied") return say("Rounds can't read your sessions.", "Change", async () => { await d.permissions!.manage().catch(() => null); access(d); });
-  // not known yet, while the Claude app signs in
+  // someone else's copy never gets it; for the owner, it isn't known yet while Claude signs in
+  if ((await mine()) === false) return storefront();
   say("Waiting for Claude…");
   setTimeout(() => access(d), 3000);
 }
 
 async function notInstalled(d: Desktop | null) {
+  if ((await mine()) === false) return storefront();
   const s = await d?.install.state().catch(() => "unavailable");
   if (s === "available") return say("Rounds runs as an app on your Mac.", "Install", () => { d!.install.request().then(() => notInstalled(d), () => {}); });
   if (s === "installed" && d?.install.open) return say("Rounds is installed.", "Open", () => { d.install.open!().catch(() => {}); });
