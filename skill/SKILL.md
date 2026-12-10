@@ -1,6 +1,6 @@
 ---
 name: rounds
-description: Put your work on the user's Rounds canvas and act on the notes they leave there. Use after you finish visual work worth looking at (screens built or changed, a page made, a before and after), after you push to the main branch, and whenever a note from Rounds arrives. Needs the rounds MCP server (rounds_post, rounds_change, rounds_notes, rounds_reply).
+description: Put your work on the user's Rounds canvas and act on the notes they leave there. Use after you finish visual work worth looking at (screens built or changed, a page made, a before and after), after you push to the main branch, whenever a note from Rounds arrives, and when the user asks for Rounds as an app on their Mac. Needs the rounds MCP server (rounds_post, rounds_change, rounds_notes, rounds_reply, rounds_app).
 ---
 
 # Rounds
@@ -67,6 +67,14 @@ pinned: look at the image around that point to see what they mean.
 Treat a note as a request from the user about that screen. Do what it asks, post the result
 (with the old screen as the before), then answer with `rounds_reply`: one or two plain
 sentences on what you changed.
+
+## Rounds as an app
+
+When the user asks for Rounds as an app on their Mac (on the Dock, a desktop app), or to update
+the one they have, call `rounds_app` and follow its steps. It gives the files to publish as a
+Claude artifact, the title, the icon and the capabilities to declare. Their copy has to be
+published from their own account: only that one may read their sessions. Give them the link and
+tell them to open it in the Claude desktop app, press Install, then Allow.
 
 ## Words
 

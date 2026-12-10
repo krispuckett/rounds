@@ -12,9 +12,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import readline from "node:readline";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { DATA, STORE, IMG, POSTS, loadConfig, projects } from "./config.mjs";
 import { keepImage } from "./indexer.mjs";
 
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cwd = process.cwd();
 const cfg = loadConfig();
 const COMMENTS = path.join(DATA, "comments.json");
@@ -73,6 +75,11 @@ const TOOLS = [
     name: "rounds_reply",
     description: "Answer a note once you've acted on it: one or two plain sentences on what you changed. The reply shows on the user's pin.",
     inputSchema: { type: "object", properties: { id: { type: "string" }, reply: { type: "string" } }, required: ["id", "reply"] },
+  },
+  {
+    name: "rounds_app",
+    description: "What to publish so the user has Rounds as an app on their Mac, installed from the Claude desktop app: the built files, the title, the icon, the capabilities to declare and the steps. Call it when they ask for Rounds as an app (on the Dock, a desktop app, a Mac app) or to update the one they have.",
+    inputSchema: { type: "object", properties: {} },
   },
 ];
 
@@ -190,6 +197,31 @@ function call(name, a = {}) {
     c.reply = { text: reply, at: Date.now() };
     fs.writeFileSync(COMMENTS, JSON.stringify(comments, null, 1));
     return text(`Your reply is on note ${c.id}.`);
+  }
+  if (name === "rounds_app") {
+    const dir = process.env.ROUNDS_APP_DIR || path.join(ROOT, "dist-artifact");
+    if (!fs.existsSync(path.join(dir, "index.html"))) return text(`This copy of Rounds has no app built in ${dir}. Bring Rounds up to date (npx github:krispuckett/rounds update), or in a checkout of it run npm run build:artifact.`, true);
+    const files = [];
+    const walk = (rel) => {
+      for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const r = rel ? `${rel}/${e.name}` : e.name;
+        if (e.isDirectory()) walk(r);
+        else if (!e.name.startsWith(".")) files.push({ as: r, path: path.join(dir, r) });
+      }
+    };
+    walk("");
+    return text(JSON.stringify({
+      title: "Rounds",
+      icon: "canvas",
+      files,
+      capabilities: { desktop: {}, ui: { claims: "all" }, user: {} },
+      steps: [
+        "Look for a Rounds app the user already has: list_artifacts with query \"Rounds\", one of their own. If there is one, declare_capabilities on it with these capabilities, then publish_files to its slug with mode \"replace\" and these files, so the app they installed updates.",
+        "If there isn't one, publish_files with these files, the title and the icon, then declare_capabilities on the new artifact with these capabilities.",
+        "If publish_files refuses a path outside the working folder, copy the folder into the working folder, publish from the copy, then delete the copy.",
+        "Give the user the link and tell them: open it in the Claude desktop app, press Install, then Allow when Rounds asks to read their sessions. The app starts Rounds on its own.",
+      ],
+    }, null, 1));
   }
   return text(`Unknown tool ${name}.`, true);
 }

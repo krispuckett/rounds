@@ -31,6 +31,7 @@
     "skill",
     "demo",
     "dist",
+    "dist-artifact",
     "LICENSE",
     "README.md"
   ],
@@ -43,7 +44,7 @@
     "start": "node bin/rounds.mjs",
     "eval": "node evals/e2e.mjs",
     "release": "node scripts/release.mjs",
-    "prepare": "vite build"
+    "prepare": "vite build && vite build --mode artifact"
   },
   "dependencies": {
     "playwright-core": "1.56.1"

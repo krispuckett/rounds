@@ -71,6 +71,11 @@ and Rounds brings that version in and starts again where it was. The next Claude
 in mentions a new version once too, even with the canvas closed. If you set it up before 1.1,
 run `init` once more so it keeps every page your sessions publish.
 
+Rounds can also have its own window and Dock icon. Ask Claude Code to install Rounds as an app:
+it publishes your own copy as a Claude artifact and gives you the link. Open the link in the
+Claude desktop app, press Install, then Allow. The app starts Rounds when you open it. When Rounds
+updates, ask Claude to update the app too.
+
 To take it all out:
 
 ```bash
@@ -90,7 +95,7 @@ canvas goes with it, and `"updates": false` in the config turns it off.
 ### Tools
 
 Sessions post with `rounds_post` and `rounds_change`, read notes with `rounds_notes` and answer
-them with `rounds_reply`. One hook brings each session its notes with your next message. The
+them with `rounds_reply`. `rounds_app` gives Claude the files to publish for the app. One hook brings each session its notes with your next message. The
 other ties posts to their session, keeps a copy of each page a session publishes, and notices
 pushes to main.
 

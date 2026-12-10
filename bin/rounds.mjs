@@ -33,7 +33,7 @@ const quote = (a) => (/\s/.test(a) ? `"${a}"` : a);
 // From npx, init copies Rounds to a folder that lasts (~/.rounds/app), where the MCP server and
 // the hooks run. npx fetches the newest Rounds on every run, so opening the canvas brings that
 // copy up to date too: a fingerprint of what it runs says when.
-const APP = ["bin", "server", "hooks", "skill", "dist", "package.json"];
+const APP = ["bin", "server", "hooks", "skill", "dist", "dist-artifact", "package.json"];
 function fingerprint(dir) {
   const h = crypto.createHash("sha1");
   const walk = (rel) => {
@@ -49,7 +49,7 @@ function copyApp(home) {
   // built beside it, then swapped in, so a hook that runs meanwhile finds a whole copy
   const next = `${home}.next`, old = `${home}.old`;
   fs.rmSync(next, { recursive: true, force: true });
-  for (const d of APP) fs.cpSync(path.join(ROOT, d), path.join(next, d), { recursive: true });
+  for (const d of APP) if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(next, d), { recursive: true });
   const pw = path.join(ROOT, "..", "playwright-core");
   if (fs.existsSync(pw)) fs.cpSync(pw, path.join(next, "node_modules", "playwright-core"), { recursive: true });
   fs.rmSync(old, { recursive: true, force: true });
@@ -278,6 +278,7 @@ async function init() {
   say();
   say(`Done. Open the canvas with: ${fromNpx ? "npx github:krispuckett/rounds" : `node ${quote(path.join(ROOT, "bin", "rounds.mjs"))}`}`);
   say("New Claude sessions have Rounds; ones already open pick it up when you start them again.");
+  say("To have Rounds as an app on your Mac, ask Claude Code to install Rounds as an app.");
 }
 
 async function uninstall() {
