@@ -8,6 +8,7 @@
 // (a flight from far out smears the far-out pictures), and the screen settles into its place.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clean, img, thumb, threadLink, type Index } from "./data";
+import { openLink } from "./desktop";
 import { Glyph } from "./glyphs";
 import type { Cluster, Group } from "./layout";
 import { CLOSE, OPEN, type Stop } from "./Waiting";
@@ -220,7 +221,7 @@ export function Switcher({ open, clusters, index, stops, focus, onClose, onLand,
   // going in: paper over the canvas, the camera cut to the group under it, and the screen you
   // picked settles onto its own place among the group's screens, where the real one takes over
   const go = (i: Idea) => {
-    if (!i.group) { if (i.session) location.href = threadLink(i.session); return; }
+    if (!i.group) { if (i.session) openLink(threadLink(i.session)); return; }
     const el = root.current?.querySelector<HTMLElement>(`[data-idea="${i.key}"] [data-scr]`);
     const from = el?.getBoundingClientRect();
     leaving.current = true;

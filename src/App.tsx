@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { reducedTransparency } from "./look";
+import { inArtifact } from "./desktop";
 import { clean, loadIndex, readSeen, markSeen, type Index, type Page } from "./data";
 import { layout, type Cluster, type Group } from "./layout";
 import { useCamera, fit, type Cam } from "./camera";
@@ -285,7 +286,7 @@ export default function App() {
   // window open since before a fix ran the old code until someone thought to reload.
   useEffect(() => {
     const mine = document.querySelector('script[src*="/assets/index-"]')?.getAttribute("src");
-    if (!mine) return; // the dev server swaps code on its own
+    if (!mine || inArtifact) return; // the dev server swaps code on its own, and a new version of the app reaches it from Claude
     let asking = false;
     const check = async () => {
       if (asking || document.visibilityState !== "visible") return;

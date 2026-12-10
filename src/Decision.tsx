@@ -15,6 +15,7 @@
 // damped spring drives it all, so a press part way turns it round from where it is.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clean, threadLink } from "./data";
+import { openLink } from "./desktop";
 import { Glyph } from "./glyphs";
 import type { Stop } from "./Waiting";
 
@@ -41,7 +42,7 @@ export function splitAsk(ask: string) {
 export async function sendAnswer(s: Stop, text: string) {
   const r = await fetch("/api/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ thread: s.id, title: s.title, question: s.ask || s.recap, text }) })
     .then((x) => x.json()).catch(() => ({ relay: false }));
-  if (!r.relay) location.href = threadLink(s.id);
+  if (!r.relay) openLink(threadLink(s.id));
   return !!r.relay;
 }
 

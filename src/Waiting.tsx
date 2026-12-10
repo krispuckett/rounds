@@ -6,6 +6,7 @@
 // the session through the relay, and the row goes.
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clean, img, thumb, threadLink, when, type Index } from "./data";
+import { openLink } from "./desktop";
 import { Glyph } from "./glyphs";
 import type { Ask } from "./layout";
 
@@ -301,7 +302,7 @@ export function WaitList({ open, stops, index, focus, phone, onFocus, onDone }: 
   const answer = async (s: Stop, text: string) => {
     const r = await fetch("/api/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ thread: s.id, title: s.title, question: s.ask || s.recap, text }) })
       .then((x) => x.json()).catch(() => ({ relay: false }));
-    if (!r.relay) { location.href = threadLink(s.id); fold(s); return; }
+    if (!r.relay) { openLink(threadLink(s.id)); fold(s); return; }
     setSent({ id: s.id, text });
     setTimeout(() => fold(s), 1100);
   };
